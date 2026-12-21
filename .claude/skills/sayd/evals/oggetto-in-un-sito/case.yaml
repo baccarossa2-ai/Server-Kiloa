@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: oggetto-in-un-sito
+expected_outcome: |
+  Una pagina web con una lampada 3D credibile fatta con la skill (materiali fisici, bordi smussati), testo fuori dal 3D, alternativa testuale. Funziona anche su telefono.

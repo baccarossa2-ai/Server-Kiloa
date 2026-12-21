@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITOLO__</title>
+<style>
+  html,body { margin:0; height:100%; background:#8fa3b5; overflow:hidden; font:15px/1.45 system-ui,sans-serif; color:#fff }
+  canvas { display:block } #aiuto { position:fixed; left:16px; bottom:16px; padding:10px 14px; background:rgba(12,16,20,.55); border-radius:10px; max-width:min(92vw,46ch); transition:opacity .6s }
+  #stato { position:fixed; right:16px; top:14px; text-shadow:0 1px 3px rgba(0,0,0,.7); font-variant-numeric:tabular-nums } kbd { font:inherit; border:1px solid rgba(255,255,255,.45); border-radius:5px; padding:0 6px }
+</style>
+<script type="importmap">__IMPORTMAP__</script>
+</head>
+<body>
+<div id="stato" role="status">Carico il mondo…</div>
+<div id="aiuto"><kbd>W A S D</kbd> muovi, <kbd>Maiusc</kbd> corri, <kbd>mouse</kbd> guarda, <kbd>clic</kbd> colpisci, <kbd>V</kbd> vento, <kbd>T</kbd> ora del giorno, <kbd>H</kbd> nascondi. Su telefono: trascina a sinistra per muoverti, a destra per guardare.</div>
+<script>window.SAYD_MODELLO = __MODELLO__;</script>
+<script type="module" src="./gioco.js"></script>
+</body>
+</html>

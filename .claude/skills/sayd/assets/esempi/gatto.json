@@ -1,0 +1,64 @@
+{
+ "nome": "Gatto",
+ "mantello": {"tipo": "tigrato", "scuro": "#1d1510", "scala_mm": 15, "forza": 0.75, "verso": [0.35, 1, 0]},
+ "altezza_reale_m": 0.44,
+ "suolo_v": 760,
+ "seed": 3,
+ "parts": [
+  {
+   "nome": "petto",
+   "shape": "chain",
+   "pts": [[165, 225, -30, 88], [165, 300, -15, 120], [172, 390, -20, 122], [195, 470, -40, 95]],
+   "blend": 14,
+   "pelo": {"lunghezza_mm": 8, "verso": [0, 1, 0.15], "alzata_gradi": 24},
+   "colore": "#a98455"
+  },
+  {"nome": "schiena", "shape": "chain", "pts": [[225, 340, -90, 92], [320, 440, -165, 112], [385, 600, -225, 124]], "blend": 22, "pelo": {"lunghezza_mm": 6.5, "verso": [0.35, 1, -0.2]}, "colore": "#7d6244"},
+  {"nome": "coscia", "shape": "ellipsoid", "c": [385, 618, -105], "r": [98, 122, 72], "rot": [0, -20, 0], "blend": 10, "pelo": {"lunghezza_mm": 8, "verso": [0.15, 1, 0.1]}, "colore": "#94704a"},
+  {"nome": "zampa_dx", "shape": "chain", "pts": [[118, 430, 0, 58], [140, 535, 8, 40], [160, 650, 12, 28], [164, 705, 14, 24]], "blend": 10, "pelo": {"lunghezza_mm": 5, "verso": [0, 1, 0], "alzata_gradi": 16}, "colore": "#a98455"},
+  {
+   "nome": "zampa_sx",
+   "shape": "chain",
+   "pts": [[225, 430, 14, 64], [250, 525, 22, 52], [240, 610, 26, 44], [222, 665, 28, 38], [212, 715, 30, 32]],
+   "blend": 10,
+   "pelo": {"lunghezza_mm": 5, "verso": [0, 1, 0], "alzata_gradi": 16},
+   "colore": "#a98455"
+  },
+  {"nome": "piede_dx", "shape": "ellipsoid", "c": [143, 734, 32], "r": [31, 22, 40], "blend": 8, "pelo": {"lunghezza_mm": 3, "verso": [0, 0.4, 1], "alzata_gradi": 14}, "colore": "#a98455"},
+  {"nome": "piede_sx", "shape": "ellipsoid", "c": [194, 753, 56], "r": [38, 29, 46], "blend": 8, "pelo": {"lunghezza_mm": 3, "verso": [0, 0.4, 1], "alzata_gradi": 14}, "colore": "#a98455"},
+  {"nome": "piede_post", "shape": "chain", "pts": [[410, 735, -70, 20], [340, 734, -30, 23], [282, 732, 8, 25]], "blend": 7, "pelo": {"lunghezza_mm": 3.5, "verso": [-0.8, 0.2, 0.5], "alzata_gradi": 14}, "colore": "#a98455"},
+  {"nome": "coda", "shape": "chain", "pts": [[440, 730, -300, 26], [360, 738, -365, 24], [260, 740, -370, 20], [190, 742, -320, 14]], "blend": 12, "pelo": {"lunghezza_mm": 12, "verso": [-1, 0, 0]}, "colore": "#7d6244"},
+  {"nome": "cranio", "shape": "ellipsoid", "c": [168, 152, 10], "r": [108, 93, 98], "blend": 16, "pelo": {"lunghezza_mm": 4, "da": [161, 214, 120], "alzata_gradi": 16}, "colore": "#94744c"},
+  {"nome": "guance", "shape": "ellipsoid", "c": [168, 195, 28], "r": [104, 66, 84], "blend": 18, "pelo": {"lunghezza_mm": 5, "da": [161, 205, 110], "alzata_gradi": 18}, "colore": "#b08a5c"},
+  {"nome": "muso", "shape": "ellipsoid", "c": [161, 229, 98], "r": [50, 34, 46], "blend": 16, "pelo": {"lunghezza_mm": 2.5, "da": [161, 214, 150], "alzata_gradi": 14}, "colore": "#d8bf9c"},
+  {"nome": "cuscinetto1", "shape": "ellipsoid", "c": [137, 224, 118], "r": [27, 21, 27], "blend": 10, "pelo": {"lunghezza_mm": 2.2, "da": [161, 212, 150], "alzata_gradi": 14}, "colore": "#a98455"},
+  {"nome": "cuscinetto2", "shape": "ellipsoid", "c": [185, 224, 118], "r": [27, 21, 27], "blend": 10, "pelo": {"lunghezza_mm": 2.2, "da": [161, 212, 150], "alzata_gradi": 14}, "colore": "#a98455"},
+  {"nome": "canna_naso", "shape": "chain", "pts": [[163, 135, 92, 24], [162, 180, 118, 19], [161, 206, 138, 15]], "blend": 14, "pelo": {"lunghezza_mm": 1.6, "verso": [0, -1, -0.3], "alzata_gradi": 10}, "colore": "#a98455"},
+  {"nome": "naso", "shape": "ellipsoid", "c": [161, 214, 141], "r": [14, 9, 8], "blend": 5, "pelo": {"densita": 0}, "colore": "#9a5846"},
+  {"nome": "mento", "shape": "ellipsoid", "c": [160, 251, 96], "r": [34, 15, 32], "blend": 10, "pelo": {"lunghezza_mm": 4, "verso": [0, 1, -0.4]}, "colore": "#e6d6bd"},
+  {"nome": "orecchio1", "shape": "ellipsoid", "c": [94, 72, 2], "r": [52, 82, 17], "rot": [8, -14, -10], "blend": 8, "pelo": {"lunghezza_mm": 2.5, "verso": [-0.3, -1, 0], "alzata_gradi": 12}, "colore": "#a98455"},
+  {"nome": "orecchio2", "shape": "ellipsoid", "c": [246, 74, 2], "r": [52, 82, 17], "rot": [8, 14, 10], "blend": 8, "pelo": {"lunghezza_mm": 2.5, "verso": [0.3, -1, 0], "alzata_gradi": 12}, "colore": "#a98455"},
+  {"op": "sub", "shape": "ellipsoid", "c": [90, 72, 24], "r": [27, 48, 17], "rot": [0, -14, -14], "blend": 8},
+  {"op": "sub", "shape": "ellipsoid", "c": [250, 75, 24], "r": [27, 48, 17], "rot": [0, 14, 14], "blend": 8}
+ ],
+ "pelo": {"ciocche": 300000, "lunghezza_mm": 14, "alzata_gradi": 22, "densita_reale_cm2": 15000, "diametro_um": 45, "ciuffi": 0.5},
+ "zone_nude": [{"c": [161, 216], "r": [14, 11]}],
+ "occhi": [
+  {"c": [121.5, 160], "r": 21, "apertura": [17.5, 13.5], "angolo": 8, "colore": "#7f9f62", "colore_interno": "#a9bf7c", "pupilla": [0.13, 0.55], "iride": 0.79},
+  {"c": [208, 161], "r": 21, "apertura": [17.5, 13.5], "angolo": -10, "colore": "#7f9f62", "colore_interno": "#a9bf7c", "pupilla": [0.13, 0.55], "iride": 0.79}
+ ],
+ "baffi": [{"c": [128, 224, 142], "verso": [-1, 0.12, 0.25], "n": 11, "lunghezza": 100, "apertura": 0.25}, {"c": [194, 224, 142], "verso": [1, 0.12, 0.25], "n": 11, "lunghezza": 100, "apertura": 0.25}],
+ "materiale": {"rugosita": 0.45, "carne": 0.15},
+ "luce": {"verso": [-0.75, -0.55, 0.6], "forza": 3.5, "ambiente": 0.8},
+ "ossa": [
+  {"nome": "bacino", "da": [385, 660, -225], "a": [370, 540, -200], "parti": ["schiena", "coscia", "piede_post"]},
+  {"nome": "busto", "da": [330, 500, -170], "a": [190, 380, -40], "padre": "bacino", "parti": ["schiena", "petto", "zampa_dx", "zampa_sx", "piede_dx", "piede_sx"]},
+  {"nome": "collo", "da": [185, 370, -40], "a": [168, 255, -10], "padre": "busto", "parti": ["petto"]},
+  {"nome": "testa", "da": [168, 240, -5], "a": [168, 80, 10], "padre": "collo", "parti": ["cranio", "guance", "muso", "cuscinetto1", "cuscinetto2", "canna_naso", "naso", "mento"]},
+  {"nome": "orecchio_1", "da": [105, 100, 0], "a": [72, 25, 5], "padre": "testa", "parti": ["orecchio1"]},
+  {"nome": "orecchio_2", "da": [235, 100, 0], "a": [268, 27, 5], "padre": "testa", "parti": ["orecchio2"]},
+  {"nome": "coda_1", "da": [440, 730, -300], "a": [360, 738, -365], "padre": "bacino", "parti": ["coda"]},
+  {"nome": "coda_2", "da": [360, 738, -365], "a": [260, 740, -370], "padre": "coda_1", "parti": ["coda"]},
+  {"nome": "coda_3", "da": [260, 740, -370], "a": [190, 742, -320], "padre": "coda_2", "parti": ["coda"]}
+ ]
+}
