@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Avvia il desktop: Xvfb (schermo virtuale) + XFCE + x11vnc + noVNC sulla porta 6080.
+# Si può rilanciare: salta i pezzi già attivi.
+set -u
+. /usr/local/bin/kiloa-env.sh
+export DISPLAY=:1
+LOG="$HOME/.kiloa"; mkdir -p "$LOG"
+GEOM="${KILOA_SCREEN:-1280x800x24}"
+
+# D-Bus: identificativo macchina e bus di sistema (servono a Flatpak, Sober e molte app)
+[ -s /etc/machine-id ] || sudo dbus-uuidgen --ensure=/etc/machine-id
+[ -s /var/lib/dbus/machine-id ] || { sudo mkdir -p /var/lib/dbus; sudo cp /etc/machine-id /var/lib/dbus/machine-id; }
+[ -S /run/dbus/system_bus_socket ] || { sudo mkdir -p /run/dbus; sudo dbus-daemon --system --fork; }
+
+# Bus di sessione condiviso: lo usano il desktop e i programmi avviati da fuori (kiloa-roblox)
+if ! pgrep -x xfce4-session >/dev/null || [ ! -s "$LOG/dbus.env" ]; then
+  dbus-launch --sh-syntax > "$LOG/dbus.env"
+fi
+. "$LOG/dbus.env"
+
+pgrep -x Xvfb >/dev/null || { nohup Xvfb :1 -screen 0 "$GEOM" -nolisten tcp > "$LOG/xvfb.log" 2>&1 & sleep 2; }
+pgrep -x xfce4-session >/dev/null || { nohup startxfce4 > "$LOG/xfce.log" 2>&1 & sleep 4; }
+pgrep -x x11vnc >/dev/null || nohup x11vnc -display :1 -forever -shared -nopw -localhost -rfbport 5901 -quiet > "$LOG/x11vnc.log" 2>&1 &
+pgrep -f "websockify.*6080" >/dev/null || nohup websockify --web /usr/share/novnc 6080 localhost:5901 > "$LOG/novnc.log" 2>&1 &
+
+# Icone sul desktop, segnate come fidate (altrimenti XFCE le mostra come file)
+mkdir -p "$HOME/Desktop"
+for f in /usr/local/bin/kiloa-*.desktop; do
+  dest="$HOME/Desktop/$(basename "$f")"
+  cp "$f" "$dest"; chmod +x "$dest"
+  gio set -t string "$dest" metadata::xfce-exe-checksum "$(sha256sum "$dest" | cut -d' ' -f1)" 2>/dev/null || true
+done
+echo "Desktop pronto: porta 6080 (pagina vnc.html)"

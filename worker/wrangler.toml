@@ -1,0 +1,30 @@
+name = "kiloa-vm"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "KV"
+id = "95ddca45693d4c2084e25d6e58e42cb2"
+
+# Rete Kiloa (switch Ethernet, UDP tra macchine) e relay Internet (Wisp, TCP)
+[[durable_objects.bindings]]
+name = "LAN"
+class_name = "LanSwitch"
+
+[[durable_objects.bindings]]
+name = "WISP"
+class_name = "WispRelay"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LanSwitch", "WispRelay"]
+
+[vars]
+PLAYRELAY_URL = "https://playrelay-vsmw9fnb.manus.space"
+# Desktop completo con GPU UAU su GitHub Codespaces (gratuito con le ore incluse nel tuo account GitHub)
+DESKTOP_URL = "https://codespaces.new/baccarossa2-ai/Server-Kiloa/tree/claude/loving-gates-uzia42?quickstart=1"
+
+# Non scritti qui (il repository è pubblico), impostati come segreti su Cloudflare:
+#   npx wrangler secret put OWNER_EMAIL      (email che riceve i codici)
+#   npx wrangler secret put RESEND_API_KEY   (oppure dalla pagina /_k/setup)

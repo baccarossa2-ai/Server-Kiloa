@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Installa le app (Firefox e Sober per Roblox) da Flathub e mette UAU dove Sober la carica:
+# nel runtime GL di Flatpak, accanto ai layer Mesa (scoperta del README di UAU).
+set -eu
+# Flatpak chiede il bus di sistema (controllo parentale): lo avvia il desktop
+[ -S /run/dbus/system_bus_socket ] || { sudo mkdir -p /run/dbus; sudo dbus-daemon --system --fork; }
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user -y --noninteractive flathub org.mozilla.firefox org.vinegarhq.Sober
+kiloa-uau-flatpak
+echo "App installate."

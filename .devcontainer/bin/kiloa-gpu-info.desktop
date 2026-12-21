@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Scheda grafica UAU
+Exec=xfce4-terminal --hold -e "sh -c '. /usr/local/bin/kiloa-env.sh; vulkaninfo --summary 2>/dev/null | grep -A3 GPU0'"
+Icon=video-display
+Terminal=false

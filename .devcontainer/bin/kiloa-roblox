@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Avvia Roblox (client Sober) con la GPU UAU. Primo avvio: Sober scarica Roblox (qualche minuto).
+. /usr/local/bin/kiloa-env.sh
+export DISPLAY="${DISPLAY:-:1}"
+# Avviato da fuori dal desktop: usa il bus di sessione del desktop
+[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || { [ -s "$HOME/.kiloa/dbus.env" ] && . "$HOME/.kiloa/dbus.env"; }
+flatpak info --user org.vinegarhq.Sober >/dev/null 2>&1 || kiloa-install-apps
+kiloa-uau-flatpak >/dev/null
+exec flatpak --user run \
+  --env=UAU_ENABLE=1 \
+  --env=VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json \
+  --env=LP_NUM_THREADS="$LP_NUM_THREADS" \
+  --env=UAU_VRAM_MB="$UAU_VRAM_MB" \
+  org.vinegarhq.Sober "$@"
