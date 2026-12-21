@@ -9,12 +9,12 @@ crons = ["*/5 * * * *"]
 
 [[kv_namespaces]]
 binding = "KV"
-id = "SOSTITUISCI_CON_ID_KV"
+id = "95ddca45693d4c2084e25d6e58e42cb2"
 
 [vars]
 OWNER_EMAIL = "baccarossa2@gmail.com"
 PLAYRELAY_URL = "https://playrelay-vsmw9fnb.manus.space"
-POD_ID = "SOSTITUISCI_CON_ID_POD"
+POD_ID = ""
 DESKTOP_PORT = "3000"
 DESKTOP_USER = "kiloa"
 IDLE_MINUTES = "45"
