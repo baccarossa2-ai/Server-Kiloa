@@ -1,0 +1,27 @@
+name = "kiloa-vm"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Controllo spegnimento automatico ogni 5 minuti
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[kv_namespaces]]
+binding = "KV"
+id = "SOSTITUISCI_CON_ID_KV"
+
+[vars]
+OWNER_EMAIL = "baccarossa2@gmail.com"
+PLAYRELAY_URL = "https://playrelay-vsmw9fnb.manus.space"
+POD_ID = "SOSTITUISCI_CON_ID_POD"
+DESKTOP_PORT = "3000"
+DESKTOP_USER = "kiloa"
+IDLE_MINUTES = "45"
+BUSY_CPU_PERCENT = "15"
+BUSY_GPU_PERCENT = "10"
+
+# Segreti (NON in questo file): impostali con
+#   npx wrangler secret put RUNPOD_API_KEY
+#   npx wrangler secret put RESEND_API_KEY
+#   npx wrangler secret put DESKTOP_PASSWORD
