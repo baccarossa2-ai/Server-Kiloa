@@ -245,3 +245,31 @@ test("Wisp: blocco degli indirizzi privati", () => {
   for (const h of ["127.0.0.1", "10.1.2.3", "192.168.0.10", "172.20.0.1", "169.254.169.254", "localhost", "100.100.1.1"]) assert.equal(isBlocked(h), true, h);
   for (const h of ["1.1.1.1", "93.184.215.14", "example.com", "172.32.0.1"]) assert.equal(isBlocked(h), false, h);
 });
+
+// ---------- Configurazione della chiave email ----------
+
+test("setup: la chiave arriva al KV con un token monouso, viene provata e poi usata per i codici", async () => {
+  const { env, state } = setup();
+  delete env.RESEND_API_KEY;
+  const token = "a".repeat(48);
+  const crypto = await import("node:crypto");
+  const h = crypto.createHash("sha256").update(token).digest("hex");
+  await env.KV.put(`setup:${h}`, JSON.stringify({ tries: 0 }));
+
+  assert.equal((await call(env, req("/_k/setup"))).status, 200);
+  assert.equal((await call(env, req("/_k/api/setup", { method: "POST", body: { token: "b".repeat(48), key: "re_abcdefghijklmnop" } }))).status, 401);
+  assert.equal((await call(env, req("/_k/api/setup", { method: "POST", body: { token, key: "sbagliata" } }))).status, 400);
+  const ok = await call(env, req("/_k/api/setup", { method: "POST", body: { token, key: "re_abcdefghijklmnop" } }));
+  assert.equal(ok.status, 200);
+  assert.equal(await env.KV.get("cfg:resend_key"), "re_abcdefghijklmnop");
+  assert.match(state.lastEmail.subject, /attivata/);
+  assert.equal((await call(env, req("/_k/api/setup", { method: "POST", body: { token, key: "re_abcdefghijklmnop" } }))).status, 401, "monouso");
+
+  // senza segreto Cloudflare, i codici usano la chiave salvata
+  let usedAuth = null;
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (u, i) => { if (String(u).includes("resend")) usedAuth = new Headers(i.headers).get("authorization"); return orig(u, i); };
+  assert.equal((await call(env, req("/_k/api/request-code", { method: "POST", body: { name: "Z" }, ip: "5.5.5.5" }))).status, 200);
+  assert.equal(usedAuth, "Bearer re_abcdefghijklmnop");
+  globalThis.fetch = orig;
+});

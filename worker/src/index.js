@@ -3,7 +3,7 @@
 // -> sessione -> Linux nel browser, salvato in automatico nel browser stesso.
 // Rete: "Internet" (TCP tramite il relay Wisp) oppure "Rete Kiloa" (switch Ethernet: UDP e TCP
 // tra tutte le macchine Kiloa collegate).
-import { PAGE_HTML } from "./page.js";
+import { PAGE_HTML, SETUP_HTML } from "./page.js";
 export { LanSwitch } from "./lan.js";
 export { WispRelay } from "./wisp.js";
 
@@ -59,6 +59,12 @@ async function route(request, env, ctx) {
     });
   }
 
+  if (path === "/_k/setup") {
+    return new Response(SETUP_HTML, {
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "referrer-policy": "no-referrer" },
+    });
+  }
+
   if (path.startsWith("/_k/api/")) {
     if (request.method !== "POST" && request.method !== "GET") return json({ error: "Metodo non ammesso" }, 405);
     // Le chiamate che cambiano stato devono arrivare dalla nostra pagina (anti-CSRF).
@@ -66,7 +72,8 @@ async function route(request, env, ctx) {
     const api = path.slice("/_k/api/".length);
     if (api === "request-code" && request.method === "POST") return requestCode(request, env);
     if (api === "verify" && request.method === "POST") return verifyCode(request, env);
-    if (api === "config") return json({ playrelayUrl: env.PLAYRELAY_URL || "" });
+    if (api === "config") return json({ playrelayUrl: env.PLAYRELAY_URL || "", desktopUrl: env.DESKTOP_URL || "" });
+    if (api === "setup" && request.method === "POST") return saveSetup(request, env);
 
     const session = await getSession(request, env);
     if (!session) return json({ error: "Non autorizzato" }, 401);
@@ -185,8 +192,9 @@ async function getSession(request, env) {
 }
 
 async function sendOwnerEmail(env, { code, name, note, ip }) {
-  if (!env.RESEND_API_KEY || !env.OWNER_EMAIL) {
-    console.error("RESEND_API_KEY o OWNER_EMAIL mancanti");
+  const apiKey = await resendKey(env);
+  if (!apiKey || !env.OWNER_EMAIL) {
+    console.error("Chiave Resend o OWNER_EMAIL mancanti");
     return false;
   }
   const html = `
@@ -199,7 +207,7 @@ async function sendOwnerEmail(env, { code, name, note, ip }) {
     <p>Dallo solo a chi conosci, per esempio su WhatsApp. Se non riconosci la richiesta, ignora questa email.</p>`;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
+    headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
     body: JSON.stringify({
       from: env.EMAIL_FROM || "Kiloa Linux <onboarding@resend.dev>",
       to: [env.OWNER_EMAIL],
@@ -209,6 +217,48 @@ async function sendOwnerEmail(env, { code, name, note, ip }) {
   });
   if (!res.ok) console.error("Resend", res.status, await res.text());
   return res.ok;
+}
+
+// ---------- Configurazione della chiave email (pagina /_k/setup) ----------
+
+async function resendKey(env) {
+  return env.RESEND_API_KEY || (await env.KV.get("cfg:resend_key"));
+}
+
+// Il proprietario apre /_k/setup#<token> e incolla la chiave Resend: va dritta nel KV,
+// senza passare dalla chat. Il token è monouso e la chiave viene provata prima di salvarla.
+async function saveSetup(request, env) {
+  const body = await readJson(request);
+  const token = String(body.token || "");
+  const key = String(body.key || "").trim();
+  if (!/^[a-f0-9]{32,64}$/.test(token)) return json({ error: "Link di configurazione non valido." }, 400);
+  const tokenKey = `setup:${await sha256(token)}`;
+  const record = await env.KV.get(tokenKey);
+  if (!record) return json({ error: "Link scaduto o già usato." }, 401);
+  const tries = Number(JSON.parse(record).tries || 0);
+  if (tries >= 5) return json({ error: "Troppi tentativi con questo link." }, 429);
+  if (!/^re_[A-Za-z0-9_]{10,120}$/.test(key)) {
+    await env.KV.put(tokenKey, JSON.stringify({ tries: tries + 1 }), { expirationTtl: 86400 });
+    return json({ error: "La chiave Resend inizia con re_ ed è lunga circa 36 caratteri." }, 400);
+  }
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      from: env.EMAIL_FROM || "Kiloa Linux <onboarding@resend.dev>",
+      to: [env.OWNER_EMAIL],
+      subject: "Kiloa: email dei codici attivata",
+      html: "<p>La chiave email di Kiloa funziona. Da ora i codici di accesso arrivano qui.</p>",
+    }),
+  });
+  if (!res.ok) {
+    await env.KV.put(tokenKey, JSON.stringify({ tries: tries + 1 }), { expirationTtl: 86400 });
+    const detail = (await res.text()).slice(0, 160);
+    return json({ error: `Resend ha rifiutato la chiave (${res.status}). ${detail}` }, 400);
+  }
+  await env.KV.put("cfg:resend_key", key);
+  await env.KV.delete(tokenKey);
+  return json({ ok: true });
 }
 
 // ---------- Utilità ----------

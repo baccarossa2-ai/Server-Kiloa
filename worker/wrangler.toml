@@ -21,9 +21,10 @@ tag = "v1"
 new_sqlite_classes = ["LanSwitch", "WispRelay"]
 
 [vars]
-OWNER_EMAIL = "baccarossa2@gmail.com"
 PLAYRELAY_URL = "https://playrelay-vsmw9fnb.manus.space"
+# Desktop completo con GPU UAU su GitHub Codespaces (gratuito con le ore incluse nel tuo account GitHub)
+DESKTOP_URL = "https://codespaces.new/baccarossa2-ai/Server-Kiloa/tree/claude/loving-gates-uzia42?quickstart=1"
 
-# Segreto (NON in questo file): impostalo con
-#   npx wrangler secret put RESEND_API_KEY
-# oppure dal pannello Cloudflare: Workers & Pages -> kiloa-vm -> Settings -> Variables and Secrets
+# Non scritti qui (il repository è pubblico), impostati come segreti su Cloudflare:
+#   npx wrangler secret put OWNER_EMAIL      (email che riceve i codici)
+#   npx wrangler secret put RESEND_API_KEY   (oppure dalla pagina /_k/setup)

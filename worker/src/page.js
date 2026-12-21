@@ -77,6 +77,7 @@ export const PAGE_HTML = `<!DOCTYPE html>
     <button class="ghost" id="btnSave">Salva ora</button>
     <button class="ghost" id="btnFull">Schermo intero</button>
     <button class="ghost" id="btnPlay">PlayRelay</button>
+    <button id="btnDesk" title="Desktop Ubuntu con scheda grafica UAU, Internet completo (anche UDP), Firefox e Roblox">Desktop con GPU (UAU)</button>
     <span class="spacer"></span>
     <span id="status">Caricamento…</span>
     <button class="danger" id="btnReset">Ricomincia da zero</button>
@@ -93,6 +94,7 @@ export const PAGE_HTML = `<!DOCTYPE html>
   const $ = (id) => document.getElementById(id);
   const MB = 1024 * 1024;
   let playrelayUrl = "";
+  let desktopUrl = "";
   let emu = null;
   let mode = localStorage.getItem("kiloa_mode") || "internet";
   let busy = false;
@@ -222,6 +224,11 @@ export const PAGE_HTML = `<!DOCTYPE html>
   $("btnSave").onclick = () => saveNow("manual");
   $("btnFull").onclick = () => { const el = $("stage"); el.requestFullscreen && el.requestFullscreen(); };
   $("btnPlay").onclick = () => { if (playrelayUrl) window.open(playrelayUrl, "_blank", "noopener"); };
+  $("btnDesk").onclick = () => {
+    if (!desktopUrl) return;
+    alert("Si apre GitHub Codespaces con il tuo account GitHub (gratis con le ore incluse).\\nLa prima volta prepara il desktop in qualche minuto, poi apre la porta 6080: lì clicca vnc.html e Connect.");
+    window.open(desktopUrl, "_blank", "noopener");
+  };
   $("btnReset").onclick = async () => {
     if (!confirm("Cancellare il Linux salvato in questo browser e ripartire da zero?")) return;
     await dbDo("delete");
@@ -233,6 +240,7 @@ export const PAGE_HTML = `<!DOCTYPE html>
   async function boot() {
     const cfg = await api("config");
     playrelayUrl = cfg.data.playrelayUrl || "";
+    desktopUrl = cfg.data.desktopUrl || "";
     const me = await api("me");
     if (me.status === 401) { show("stepRequest"); return; }
     openLinux();
@@ -260,6 +268,66 @@ export const PAGE_HTML = `<!DOCTYPE html>
   };
 
   boot();
+})();
+</script>
+</body>
+</html>`;
+
+// Pagina di configurazione: il proprietario incolla qui la chiave Resend.
+// Il token arriva nel frammento dell'URL (#...), che il browser non manda mai al server nei log.
+export const SETUP_HTML = `<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Kiloa: chiave email</title>
+<style>
+  body { margin:0; background:#0e1116; color:#e6e9ee; font:15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  .wrap { max-width: 460px; margin: 0 auto; padding: 48px 20px; }
+  .card { background:#171b22; border:1px solid #2a313c; border-radius:12px; padding:20px; }
+  h1 { font-size:24px; margin:0 0 6px; }
+  p, li { color:#9aa4b2; }
+  input { width:100%; box-sizing:border-box; padding:10px 12px; border-radius:8px; border:1px solid #2a313c; background:#0b0e13; color:#e6e9ee; font:15px ui-monospace, monospace; }
+  button { margin-top:14px; font:inherit; font-weight:600; border:0; border-radius:8px; padding:11px 16px; cursor:pointer; background:#4f8cff; color:#fff; }
+  button:disabled { opacity:.5; }
+  .msg { margin-top:12px; min-height:22px; }
+  .err { color:#e5484d; } .ok { color:#2fbf71; }
+  a { color:#4f8cff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Chiave email di Kiloa</h1>
+  <p>Serve per spedirti i codici di accesso. La chiave va direttamente al server Kiloa: non passa dalla chat.</p>
+  <div class="card">
+    <ol>
+      <li>Accedi a <a href="https://resend.com/api-keys" target="_blank" rel="noopener">resend.com/api-keys</a> (account gratuito, senza carta, con la tua email).</li>
+      <li>Premi "Create API Key" e copia la chiave (inizia con <code>re_</code>).</li>
+      <li>Incollala qui sotto e premi Invia.</li>
+    </ol>
+    <input id="key" type="password" autocomplete="off" placeholder="re_..." spellcheck="false">
+    <button id="send">Invia</button>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+<script>
+(() => {
+  const token = location.hash.slice(1);
+  history.replaceState(null, "", location.pathname); // toglie il token dalla barra degli indirizzi
+  const msg = (t, k) => { const el = document.getElementById("msg"); el.textContent = t; el.className = "msg " + k; };
+  if (!token) msg("Link incompleto: usa quello che ti ho mandato.", "err");
+  document.getElementById("send").onclick = async () => {
+    const btn = document.getElementById("send");
+    btn.disabled = true;
+    msg("Provo la chiave…", "");
+    const res = await fetch("/_k/api/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, key: document.getElementById("key").value }) });
+    let data = {};
+    try { data = await res.json(); } catch {}
+    btn.disabled = false;
+    if (data.ok) { document.getElementById("key").value = ""; msg("Fatto! Ti ho mandato un'email di prova. Da ora il pulsante Avvia funziona.", "ok"); btn.disabled = true; }
+    else msg(data.error || "Errore", "err");
+  };
 })();
 </script>
 </body>

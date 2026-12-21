@@ -2,6 +2,18 @@
 
 Link: **https://kiloa-vm.startmcp.workers.dev/_k/**
 
+Due computer, entrambi gratuiti:
+
+| | Kiloa Linux (nel browser) | Kiloa Desktop (GPU UAU) |
+|---|---|---|
+| Dove gira | Nel browser di chi entra (v86) | GitHub Codespaces, con le ore gratuite del proprio account GitHub |
+| Sistema | Linux 6.8 a 32 bit, terminale | Ubuntu 24.04 x86_64, desktop XFCE |
+| Grafica | Schermo testuale | Scheda grafica **UAU**, Vulkan 1.4 su CPU |
+| Internet | TCP tramite relay; UDP solo tra macchine Kiloa | Completo, incluso UDP (non ancora verificato) |
+| Programmi | Quelli già presenti | Firefox, Roblox (Sober), `apt`, `flatpak` |
+
+Il desktop con GPU è descritto in [`.devcontainer/LEGGIMI-DESKTOP.md`](.devcontainer/LEGGIMI-DESKTOP.md).
+
 Un **Linux vero** (kernel 6.8, Buildroot 2024.05) che gira **nel browser** di chi entra, grazie all'emulatore open source [v86](https://github.com/copy/v86). È gratuito: non c'è nessun server a pagamento, il computer lo fa girare il browser di chi lo usa.
 
 ## Come si usa
@@ -52,10 +64,10 @@ L'emulatore e l'immagine Linux vengono scaricati dalle fonti ufficiali (`cdn.jsd
 
 ## Configurazione
 
-Serve un solo segreto: la chiave di **Resend** (gratuita, senza carta), per spedire i codici.
+Servono due impostazioni. Il repository è pubblico, quindi non si scrivono nei file:
 
-1. Registrati su resend.com con l'email che deve ricevere i codici e crea una chiave API.
-2. Su dash.cloudflare.com vai in Workers & Pages → **kiloa-vm** → Settings → Variables and Secrets → Add. Tipo **Secret**, nome `RESEND_API_KEY`.
+- `OWNER_EMAIL`: l'email che riceve i codici. È un segreto Cloudflare.
+- La chiave di **Resend** (gratuita, senza carta), per spedire i codici. Il modo più semplice è aprire il link `/_k/setup#<token>` che ti do io e incollarla nel box. Va dritta nel KV, passa una prova di invio e il token vale una volta sola. In alternativa puoi impostarla come segreto `RESEND_API_KEY` dal pannello Cloudflare.
 
 Per pubblicare da terminale: `cd worker && npx wrangler deploy`.
 

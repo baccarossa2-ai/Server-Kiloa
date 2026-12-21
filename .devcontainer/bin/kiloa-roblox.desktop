@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Roblox (UAU)
+Comment=Roblox con il client Sober e la GPU software UAU
+Exec=xfce4-terminal --hold -e kiloa-roblox
+Icon=applications-games
+Terminal=false

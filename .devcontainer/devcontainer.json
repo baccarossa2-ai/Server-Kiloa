@@ -1,0 +1,16 @@
+{
+  "name": "Kiloa Desktop (UAU)",
+  "build": { "dockerfile": "Dockerfile", "context": "." },
+  "privileged": true,
+  "remoteUser": "vscode",
+  "hostRequirements": { "cpus": 4, "memory": "8gb" },
+  "forwardPorts": [6080],
+  "portsAttributes": {
+    "6080": { "label": "Desktop Kiloa", "onAutoForward": "openBrowser" }
+  },
+  "postCreateCommand": "kiloa-install-apps || true",
+  "postStartCommand": "kiloa-desktop-start",
+  "customizations": {
+    "codespaces": { "openFiles": [".devcontainer/LEGGIMI-DESKTOP.md"] }
+  }
+}

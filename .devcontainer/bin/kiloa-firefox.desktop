@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Firefox
+Exec=sh -c "flatpak info --user org.mozilla.firefox >/dev/null 2>&1 || xfce4-terminal --hold -e kiloa-install-apps; flatpak --user run org.mozilla.firefox"
+Icon=web-browser
+Terminal=false

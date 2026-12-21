@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Copia UAU nei runtime GL di Flatpak e crea il manifest implicito per Sober.
+set -eu
+found=0
+for d in "$HOME"/.local/share/flatpak/runtime/org.freedesktop.Platform.GL.default/x86_64/*/active/files/lib; do
+  [ -d "$d" ] || continue
+  cp /opt/uau/libVkLayer_UAU.so "$d/libVkLayer_UAU.so"
+  found=1
+done
+[ "$found" = 1 ] || { echo "Runtime GL di Flatpak non trovato: installa prima le app (kiloa-install-apps)"; exit 1; }
+for base in "$HOME/.var/app/org.vinegarhq.Sober/config" "$HOME/.var/app/org.vinegarhq.Sober/data"; do
+  mkdir -p "$base/vulkan/implicit_layer.d"
+  sed 's#/opt/uau/libVkLayer_UAU.so#/usr/lib/x86_64-linux-gnu/GL/default/lib/libVkLayer_UAU.so#' \
+    /usr/share/vulkan/implicit_layer.d/VkLayer_UAU.json > "$base/vulkan/implicit_layer.d/VkLayer_UAU_implicit.json"
+done
+echo "UAU installata in Flatpak."
