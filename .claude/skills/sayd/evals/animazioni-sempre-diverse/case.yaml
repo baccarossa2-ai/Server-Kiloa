@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: animazioni-sempre-diverse
+expected_outcome: |
+  Un quadrupede scuro da lupo con piu' varianti di corsa e di attesa nate da semi diversi, esportato in FBX (e GLB), con piedi che non scivolano.

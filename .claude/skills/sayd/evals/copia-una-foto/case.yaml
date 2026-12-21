@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: copia-una-foto
+expected_outcome: |
+  La foto e' ricostruita con Copy: ritaglio controllato, spec scritta, confronto con la foto, pagina unica .html che si apre senza server. La risposta riporta la somiglianza misurata e dice che il retro e' ipotizzato.
+context:
+  scaffold_script: place-files.sh

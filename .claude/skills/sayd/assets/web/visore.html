@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITOLO__</title>
+<style>
+  :root { color-scheme: light dark; --bg1:#d9dde1; --bg2:#a9b0b7; --ink:#1c2126; --panel:rgba(255,255,255,.72); --line:rgba(0,0,0,.14); }
+  @media (prefers-color-scheme: dark) { :root { --bg1:#3a4047; --bg2:#15181c; --ink:#eef1f4; --panel:rgba(24,28,33,.72); --line:rgba(255,255,255,.16); } }
+  * { box-sizing: border-box } html,body { height:100%; margin:0 }
+  body { background: radial-gradient(120% 90% at 50% 35%, var(--bg1), var(--bg2)); color:var(--ink); font:15px/1.4 system-ui,sans-serif; overflow:hidden }
+  sayd-modello { position:absolute!important; inset:0; height:100%!important }
+  form { position:absolute; left:50%; bottom:max(16px,env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; gap:14px; white-space:nowrap; align-items:center; justify-content:center;
+         padding:10px 16px; border:1px solid var(--line); border-radius:14px; background:var(--panel); backdrop-filter:blur(10px); max-width:calc(100vw - 16px); font-size:14px }
+  @media (max-width: 520px) { form { flex-wrap:wrap } }
+  label { display:flex; gap:8px; align-items:center } input[type=range] { width:90px; accent-color:var(--ink) } output { min-width:4.2em; font-variant-numeric:tabular-nums }
+  select,button { font:inherit; color:inherit; background:transparent; border:1px solid var(--line); border-radius:9px; padding:7px 12px; min-height:36px; cursor:pointer } button:hover { background:var(--line) }
+  :focus-visible { outline:2px solid currentColor; outline-offset:2px } [hidden] { display:none!important }
+</style>
+<script type="importmap">__IMPORTMAP__</script>
+</head>
+<body>
+<sayd-modello id="m" __ATTR__ zoom alt="__TITOLO__"></sayd-modello>
+<form onsubmit="return false">
+  <label hidden id="lc">Movimento <select id="clip"><option value="">sempre diverso</option></select></label>
+  <label id="lv">Vento <input id="vento" type="range" min="0" max="20" step=".5"><output id="ov"></output></label>
+  <button id="sangue" type="button" hidden>Sangue</button>
+  <button id="assembla" type="button" hidden>Ricostruisci dagli atomi</button>
+</form>
+<script type="module">
+  import 'sayd';
+  const m = document.getElementById('m'), $ = i => document.getElementById(i), dati = __DATI__;
+  if (dati) { const b = atob(dati), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); m.data = u.buffer; }
+  m.addEventListener('pronto', () => {
+    window.pronto = true;
+    $('assembla').hidden = !m.matter; $('lv').hidden = !m.model?.coat.length; $('sangue').hidden = !(m.model && __SANGUE__);
+    document.forms[0].hidden = !document.querySelector('form > :not([hidden])') || ($('lv').hidden && $('sangue').hidden && $('assembla').hidden && !m.model?.vita);
+    const v = m.model?.vita; if (v) { $('lc').hidden = false; for (const c of v.clips) $('clip').add(new Option(c.name.replaceAll('_', ' '), c.name)); }
+    $('clip').onchange = e => { const c = v.clips.find(x => x.name === e.target.value); v.setSpeed(c?.v || 0); if (c) { v.play(c, .4); v.left = c.v ? 1e9 : 1e9; } else v.left = 0; };
+    const show = () => { m.wind.speed = +$('vento').value; $('ov').value = m.wind.speed.toFixed(1) + ' m/s'; }; $('vento').value = m.wind.speed; $('vento').oninput = show; show();
+    $('sangue').onclick = () => m.schizzo(); $('assembla').onclick = () => m.riassembla();
+  });
+</script>
+</body>
+</html>
