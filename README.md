@@ -1,68 +1,69 @@
-# Server-Kiloa — Kiloa VM
+# Server-Kiloa — Kiloa Linux
 
-Un link pubblico che apre un **computer Linux con GPU nel browser**.
+Link: **https://kiloa-vm.startmcp.workers.dev/_k/**
+
+Un **Linux vero** (kernel 6.8, Buildroot 2024.05) che gira **nel browser** di chi entra, grazie all'emulatore open source [v86](https://github.com/copy/v86). È gratuito: non c'è nessun server a pagamento, il computer lo fa girare il browser di chi lo usa.
+
+## Come si usa
 
 1. Chi apre il link preme **Avvia** e scrive il proprio nome.
-2. Al proprietario (`OWNER_EMAIL`) arriva un'email con un **codice di 8 cifre** (vale 24 ore, una sola volta).
-3. Il proprietario lo manda solo a chi conosce (per esempio su WhatsApp).
-4. Con il codice si entra: si può **accendere la VM**, aprire il **desktop** (XFCE su Ubuntu) e usarla come un computer vero.
-5. La VM **si spegne da sola** quando nessuno la usa dal browser da 45 minuti **e** CPU e GPU sono quasi ferme. Se qualcosa lavora in background non si spegne. Allo spegnimento i file nella home (`/config`) restano salvati, e si riaccende con un pulsante.
+2. Al proprietario (`OWNER_EMAIL`) arriva un'email con un **codice di 8 cifre**, valido 24 ore e una sola volta.
+3. Il proprietario lo manda solo a chi conosce, per esempio su WhatsApp.
+4. Con il codice si entra e parte Linux. Si scrive direttamente nella finestra.
+5. Il Linux viene **salvato in automatico** nel browser: ogni 3 minuti, quando si cambia scheda e quando si preme "Salva ora". Alla visita successiva riparte da dove era rimasto.
 
-Pulsanti extra: **Collega a PlayRelay** (apre `PLAYRELAY_URL`) e un comando per il **traffico UDP** via Tailscale.
+Ogni persona ha il **proprio** Linux, salvato nel **proprio** browser.
+
+## Rete
+
+Scegli la rete dal menu in alto, poi premi **Ottieni IP**.
+
+| Rete | Cosa fa |
+|---|---|
+| **Internet** | Il Linux naviga via TCP (`curl`, `wget`, `links`) attraverso un relay sul server (protocollo Wisp) |
+| **Kiloa (UDP)** | Tutti i Linux Kiloa accesi sono sulla stessa rete `10.77.0.x`. Tra loro passa **qualsiasi traffico, UDP compreso**: giochi in rete, `socat`, server, ping. Gli indirizzi li assegna il server (DHCP) |
+| Spenta | Niente rete |
+
+Esempio UDP tra due macchine (la seconda manda un messaggio alla prima):
+```sh
+# macchina A (10.77.0.2)
+socat -u UDP-RECV:5000 -
+# macchina B
+echo ciao | socat - UDP-SENDTO:10.77.0.2:5000
+```
+
+## Limiti
+
+- **UDP verso Internet: no.** Cloudflare non permette UDP in uscita. L'UDP funziona tra le macchine Kiloa.
+- **Niente GPU.** È un PC x86 a 32 bit emulato, adatto a terminale e programmi leggeri. Non va bene per giochi 3D o lavori pesanti.
+- **Programmi disponibili:** quelli già presenti nel sistema, cioè busybox, `curl`, `wget`, `socat`, `lua`, `vi`, `joe`, `tcpdump`, `links`, un server SSH e altri. Non c'è un gestore di pacchetti.
+- **Salvataggio nel browser:** se si cancellano i dati del sito, o si usa la navigazione in incognito, il Linux riparte da zero. Ogni salvataggio occupa circa 21 MB.
+- Il server gira sul piano gratuito di Cloudflare. Con molti utenti contemporanei si possono raggiungere i limiti giornalieri.
 
 ## Come è fatto
 
-| Pezzo | Dove |
+| Pezzo | File |
 |---|---|
-| Sito, codici, sessioni, proxy verso il desktop, spegnimento automatico | Cloudflare Worker (`worker/`) |
-| Macchina virtuale | Pod RunPod con immagine `lscr.io/linuxserver/webtop:ubuntu-xfce` |
-| Dati salvati | Disco volume RunPod montato su `/config` (home dell'utente) |
-| Email | Resend (gratuito; senza dominio può scrivere solo all'indirizzo con cui ti sei registrato) |
+| Sito, accesso con codice, sessioni, file dell'emulatore in cache | `worker/src/index.js`, `worker/src/page.js` |
+| Rete Kiloa: switch Ethernet + DHCP (Durable Object) | `worker/src/lan.js` |
+| Relay Internet TCP, protocollo Wisp (Durable Object) | `worker/src/wisp.js` |
 
-Il desktop non è mai esposto direttamente: passa dal Worker, che controlla la sessione e aggiunge lui la password del pod.
+L'emulatore e l'immagine Linux vengono scaricati dalle fonti ufficiali (`cdn.jsdelivr.net` per v86 0.5.494, `i.copy.sh` per Linux) e restano nella cache di Cloudflare.
 
-## Limiti da conoscere
+## Configurazione
 
-- **UDP:** RunPod non apre porte UDP pubbliche (lo dice la sua documentazione). La soluzione è Tailscale: dal terminale del desktop lancia `curl -fsSL https://<tuo-link>/_k/udp.sh | bash`. Così la VM entra nella tua rete privata e i tuoi dispositivi la raggiungono al suo IP `100.x.y.z`. Non ho ancora provato che la modalità userspace di Tailscale inoltri l'UDP in entrata dentro un pod RunPod.
-- **Programmi installati con `apt`:** finiscono sul disco del container, che si **cancella allo spegnimento**. Quello che sta in `/config` resta: file, impostazioni, Flatpak `--user`, AppImage.
-- **GPU:** è disponibile per i programmi CUDA. L'accelerazione grafica del desktop stesso (KasmVNC) con schede NVIDIA non è garantita.
-- **Riaccensione:** "Accendi" riaccende il pod sulla stessa macchina fisica. Se quella GPU è occupata da altri, RunPod può rifiutare e conviene riprovare più tardi.
-- Il comando UDP va rilanciato dopo ogni riaccensione.
+Serve un solo segreto: la chiave di **Resend** (gratuita, senza carta), per spedire i codici.
 
-## Installazione
+1. Registrati su resend.com con l'email che deve ricevere i codici e crea una chiave API.
+2. Su dash.cloudflare.com vai in Workers & Pages → **kiloa-vm** → Settings → Variables and Secrets → Add. Tipo **Secret**, nome `RESEND_API_KEY`.
 
-Serve una volta sola. I segreti non vanno mai nel repository.
-
-1. **RunPod:** ricarica il credito e crea una chiave API (Settings → API Keys).
-2. **Pod:** crea un pod con queste impostazioni:
-   - immagine `lscr.io/linuxserver/webtop:ubuntu-xfce`
-   - porta `3000/http`
-   - volume 50 GB su `/config`, disco container 30 GB
-   - variabili: `PUID=1000`, `PGID=1000`, `TZ=Europe/Rome`, `CUSTOM_USER=kiloa`, `PASSWORD=<password lunga casuale>`
-
-   Annota l'ID del pod.
-3. **Resend:** registrati su resend.com con l'email che deve ricevere i codici e crea una chiave API.
-4. **Cloudflare:**
-   ```bash
-   cd worker
-   npx wrangler kv namespace create KV        # copia l'id in wrangler.toml
-   # in wrangler.toml imposta POD_ID
-   npx wrangler secret put RUNPOD_API_KEY
-   npx wrangler secret put RESEND_API_KEY
-   npx wrangler secret put DESKTOP_PASSWORD  # la stessa PASSWORD del pod
-   npx wrangler deploy
-   ```
-5. Il link da condividere è `https://kiloa-vm.<tuo-sottodominio>.workers.dev/_k/`.
+Per pubblicare da terminale: `cd worker && npx wrangler deploy`.
 
 ## Chiudere tutto subito
 
-In ordine di velocità:
-
 - `npx wrangler kv key put --binding KV disabled 1 --remote`: il sito risponde "chiuso" a tutti.
 - `npx wrangler delete`: il link smette di esistere.
-- Ferma o elimina il pod da RunPod.
-
-Per buttare fuori chi è già entrato senza chiudere il sito, cancella le chiavi `sess:*` dal KV.
+- Per buttare fuori chi è già entrato, cancella le chiavi `sess:*` dal KV.
 
 ## Test
 
@@ -70,4 +71,9 @@ Per buttare fuori chi è già entrato senza chiudere il sito, cancella le chiavi
 cd worker && npm test
 ```
 
-Gli 8 test girano senza rete e coprono: accesso, codice monouso, limiti anti-tentativi, anti-CSRF, proxy del desktop, accensione e spegnimento, spegnimento automatico con lavoro in background, interruttore di chiusura.
+Gli 11 test girano senza rete: accesso, codice monouso, limiti anti-tentativi, anti-CSRF, cache dei file, instradamento dei WebSocket, DHCP, switch, relay Wisp, blocco delle reti private e interruttore di chiusura.
+
+Prove fatte a mano su `wrangler dev`:
+- due Linux che si scambiano UDP e ping sulla rete Kiloa;
+- Linux che scarica una pagina via TCP dal relay;
+- in Chromium: avvio, salvataggio, ricarica della pagina con i file ancora presenti, cambio di rete.

@@ -3,25 +3,27 @@ main = "src/index.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
-# Controllo spegnimento automatico ogni 5 minuti
-[triggers]
-crons = ["*/5 * * * *"]
-
 [[kv_namespaces]]
 binding = "KV"
 id = "95ddca45693d4c2084e25d6e58e42cb2"
 
+# Rete Kiloa (switch Ethernet, UDP tra macchine) e relay Internet (Wisp, TCP)
+[[durable_objects.bindings]]
+name = "LAN"
+class_name = "LanSwitch"
+
+[[durable_objects.bindings]]
+name = "WISP"
+class_name = "WispRelay"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LanSwitch", "WispRelay"]
+
 [vars]
 OWNER_EMAIL = "baccarossa2@gmail.com"
 PLAYRELAY_URL = "https://playrelay-vsmw9fnb.manus.space"
-POD_ID = ""
-DESKTOP_PORT = "3000"
-DESKTOP_USER = "kiloa"
-IDLE_MINUTES = "45"
-BUSY_CPU_PERCENT = "15"
-BUSY_GPU_PERCENT = "10"
 
-# Segreti (NON in questo file): impostali con
-#   npx wrangler secret put RUNPOD_API_KEY
+# Segreto (NON in questo file): impostalo con
 #   npx wrangler secret put RESEND_API_KEY
-#   npx wrangler secret put DESKTOP_PASSWORD
+# oppure dal pannello Cloudflare: Workers & Pages -> kiloa-vm -> Settings -> Variables and Secrets

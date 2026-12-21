@@ -1,8 +1,11 @@
-// Kiloa VM: sito di accesso + controllo di una VM Linux (pod RunPod con desktop nel browser).
+// Kiloa Linux: un Linux vero (kernel 6.8) che gira nel browser di chi entra, con v86.
 // Flusso: "Avvia" -> codice monouso via email al proprietario -> il visitatore inserisce il codice
-// -> sessione -> può accendere/spegnere la VM e usare il desktop (proxy autenticato verso il pod).
+// -> sessione -> Linux nel browser, salvato in automatico nel browser stesso.
+// Rete: "Internet" (TCP tramite il relay Wisp) oppure "Rete Kiloa" (switch Ethernet: UDP e TCP
+// tra tutte le macchine Kiloa collegate).
 import { PAGE_HTML } from "./page.js";
-import { UDP_SCRIPT } from "./udp.js";
+export { LanSwitch } from "./lan.js";
+export { WispRelay } from "./wisp.js";
 
 const COOKIE = "kiloa_s";
 const SESSION_TTL = 60 * 60 * 24 * 30; // 30 giorni
@@ -10,8 +13,17 @@ const CODE_TTL = 60 * 60 * 24; // il codice vale 24 ore
 const REQUEST_COOLDOWN = 120; // secondi tra due richieste di codice dallo stesso IP
 const MAX_CODES_PER_DAY = 20; // tetto globale: evita di riempirti la casella
 const MAX_FAILS_PER_HOUR = 8; // tentativi di codice sbagliati per IP
-const RUNPOD_REST = "https://rest.runpod.io/v1";
-const RUNPOD_GQL = "https://api.runpod.io/graphql";
+
+// File dell'emulatore e del sistema, presi dalle fonti ufficiali e tenuti in cache da Cloudflare.
+const V86_VERSION = "0.5.494";
+export const ASSETS = {
+  "libv86.js": { url: `https://cdn.jsdelivr.net/npm/v86@${V86_VERSION}/build/libv86.js`, type: "application/javascript" },
+  "v86.wasm": { url: `https://cdn.jsdelivr.net/npm/v86@${V86_VERSION}/build/v86.wasm`, type: "application/wasm" },
+  "seabios.bin": { url: "https://raw.githubusercontent.com/copy/v86/master/bios/seabios.bin", type: "application/octet-stream" },
+  "vgabios.bin": { url: "https://raw.githubusercontent.com/copy/v86/master/bios/vgabios.bin", type: "application/octet-stream" },
+  // Buildroot 2024.05, kernel Linux 6.8.12 (i686)
+  "linux.bin": { url: "https://i.copy.sh/buildroot-bzimage68.bin", type: "application/octet-stream" },
+};
 
 export default {
   async fetch(request, env, ctx) {
@@ -22,12 +34,9 @@ export default {
       return json({ error: "Errore interno" }, 500);
     }
   },
-  async scheduled(_event, env, ctx) {
-    ctx.waitUntil(idleCheck(env));
-  },
 };
 
-async function route(request, env) {
+async function route(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname;
 
@@ -38,7 +47,8 @@ async function route(request, env) {
     });
   }
 
-  if (path === "/_k" || path === "/_k/") {
+  if (path === "/" || path === "/_k") return Response.redirect(`${url.origin}/_k/`, 302);
+  if (path === "/_k/") {
     return new Response(PAGE_HTML, {
       headers: {
         "content-type": "text/html; charset=utf-8",
@@ -47,9 +57,6 @@ async function route(request, env) {
         "referrer-policy": "no-referrer",
       },
     });
-  }
-  if (path === "/_k/udp.sh") {
-    return new Response(UDP_SCRIPT, { headers: { "content-type": "text/plain; charset=utf-8" } });
   }
 
   if (path.startsWith("/_k/api/")) {
@@ -63,14 +70,7 @@ async function route(request, env) {
 
     const session = await getSession(request, env);
     if (!session) return json({ error: "Non autorizzato" }, 401);
-
-    if (api === "status") return json(await vmStatus(env));
-    if (api === "start" && request.method === "POST") return json(await vmAction(env, "start"));
-    if (api === "stop" && request.method === "POST") return json(await vmAction(env, "stop"));
-    if (api === "heartbeat" && request.method === "POST") {
-      await env.KV.put("last_active", String(Date.now()));
-      return json({ ok: true });
-    }
+    if (api === "me") return json({ name: session.name });
     if (api === "logout" && request.method === "POST") {
       await env.KV.delete(`sess:${session.token}`);
       return json({ ok: true }, 200, { "set-cookie": `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` });
@@ -78,10 +78,45 @@ async function route(request, env) {
     return json({ error: "Non trovato" }, 404);
   }
 
-  // Tutto il resto è il desktop: solo con sessione valida, altrimenti alla pagina di accesso.
+  // Da qui in poi serve una sessione valida.
   const session = await getSession(request, env);
-  if (!session) return Response.redirect(`${url.origin}/_k/`, 302);
-  return proxyDesktop(request, env, url);
+  if (!session) return json({ error: "Non autorizzato" }, 401);
+
+  if (path.startsWith("/_k/v86/")) return serveAsset(path.slice("/_k/v86/".length), ctx);
+
+  if (path === "/_k/net/internet" || path === "/_k/net/lan") {
+    if (request.headers.get("upgrade") !== "websocket") return json({ error: "Serve un WebSocket" }, 426);
+    if (!sameOrigin(request, url)) return json({ error: "Origine non valida" }, 403);
+    if (path === "/_k/net/lan") {
+      const stub = env.LAN.get(env.LAN.idFromName("lan"));
+      return stub.fetch(request);
+    }
+    const stub = env.WISP.get(env.WISP.newUniqueId());
+    return stub.fetch(request);
+  }
+
+  return json({ error: "Non trovato" }, 404);
+}
+
+// ---------- File dell'emulatore (cache Cloudflare) ----------
+
+async function serveAsset(name, ctx) {
+  const asset = Object.hasOwn(ASSETS, name) ? ASSETS[name] : null;
+  if (!asset) return json({ error: "Non trovato" }, 404);
+  const cache = caches.default;
+  const key = new Request(`https://kiloa-cache.invalid/${V86_VERSION}/${name}`);
+  let res = await cache.match(key);
+  if (!res) {
+    const upstream = await fetch(asset.url, { cf: { cacheTtl: 2592000, cacheEverything: true } });
+    if (!upstream.ok) return json({ error: `Download non riuscito (${upstream.status})` }, 502);
+    res = new Response(upstream.body, {
+      headers: { "content-type": asset.type, "cache-control": "public, max-age=2592000" },
+    });
+    ctx.waitUntil(cache.put(key, res.clone()));
+  }
+  const out = new Response(res.body, res);
+  out.headers.set("cache-control", "private, max-age=86400");
+  return out;
 }
 
 // ---------- Accesso con codice ----------
@@ -155,7 +190,7 @@ async function sendOwnerEmail(env, { code, name, note, ip }) {
     return false;
   }
   const html = `
-    <h2>Richiesta di accesso alla VM Kiloa</h2>
+    <h2>Richiesta di accesso a Kiloa Linux</h2>
     <p><b>Nome dichiarato:</b> ${escapeHtml(name)}</p>
     ${note ? `<p><b>Messaggio:</b> ${escapeHtml(note)}</p>` : ""}
     <p><b>IP:</b> ${escapeHtml(ip)}</p>
@@ -166,147 +201,14 @@ async function sendOwnerEmail(env, { code, name, note, ip }) {
     method: "POST",
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
     body: JSON.stringify({
-      from: env.EMAIL_FROM || "Kiloa VM <onboarding@resend.dev>",
+      from: env.EMAIL_FROM || "Kiloa Linux <onboarding@resend.dev>",
       to: [env.OWNER_EMAIL],
-      subject: `Codice accesso VM per "${name}"`,
+      subject: `Codice accesso Kiloa per "${name}"`,
       html,
     }),
   });
   if (!res.ok) console.error("Resend", res.status, await res.text());
   return res.ok;
-}
-
-// ---------- VM (RunPod) ----------
-
-async function vmStatus(env) {
-  const pod = await runpod(env, "GET", `/pods/${env.POD_ID}`);
-  if (!pod.ok) return { state: "unknown", error: pod.error };
-  const status = pod.data.desiredStatus; // RUNNING | EXITED | TERMINATED
-  let ready = false;
-  if (status === "RUNNING") ready = await desktopReachable(env);
-  return {
-    state: status === "RUNNING" ? (ready ? "running" : "booting") : status === "EXITED" ? "stopped" : "unknown",
-    raw: status,
-    gpu: pod.data.machine?.gpuDisplayName || pod.data.gpu?.displayName || null,
-    autoStopMinutes: idleMinutes(env),
-  };
-}
-
-async function vmAction(env, action) {
-  const res = await runpod(env, "POST", `/pods/${env.POD_ID}/${action}`);
-  if (!res.ok) return { ok: false, error: res.error };
-  if (action === "start") {
-    await env.KV.put("last_active", String(Date.now()));
-    await env.KV.delete("last_busy");
-  }
-  return { ok: true };
-}
-
-async function runpod(env, method, path) {
-  if (!env.RUNPOD_API_KEY || !env.POD_ID) return { ok: false, error: "VM non configurata" };
-  const res = await fetch(`${RUNPOD_REST}${path}`, {
-    method,
-    headers: { authorization: `Bearer ${env.RUNPOD_API_KEY}` },
-  });
-  const text = await res.text();
-  if (!res.ok) {
-    console.error("RunPod", method, path, res.status, text);
-    // Errore tipico su "start": la GPU di quella macchina è occupata da altri.
-    return { ok: false, error: `RunPod ha risposto ${res.status}. ${text.slice(0, 200)}` };
-  }
-  try {
-    return { ok: true, data: text ? JSON.parse(text) : {} };
-  } catch {
-    return { ok: true, data: {} };
-  }
-}
-
-async function desktopReachable(env) {
-  try {
-    const res = await fetch(desktopOrigin(env) + "/", {
-      headers: { authorization: basicAuth(env) },
-      redirect: "manual",
-    });
-    return res.status < 500;
-  } catch {
-    return false;
-  }
-}
-
-// Metriche di utilizzo del pod: servono a non spegnerlo mentre qualcosa lavora in background.
-async function podUsage(env) {
-  const query = `query { pod(input: {podId: "${env.POD_ID}"}) { runtime { uptimeInSeconds container { cpuPercent } gpus { gpuUtilPercent } } } }`;
-  const res = await fetch(RUNPOD_GQL, {
-    method: "POST",
-    headers: { authorization: `Bearer ${env.RUNPOD_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ query }),
-  });
-  if (!res.ok) return null;
-  const data = await res.json().catch(() => null);
-  const rt = data?.data?.pod?.runtime;
-  if (!rt) return null;
-  const cpu = Number(rt.container?.cpuPercent ?? 0);
-  const gpu = Math.max(0, ...(rt.gpus || []).map((g) => Number(g.gpuUtilPercent || 0)));
-  return { cpu, gpu, uptime: Number(rt.uptimeInSeconds || 0) };
-}
-
-function idleMinutes(env) {
-  const n = Number(env.IDLE_MINUTES);
-  return Number.isFinite(n) && n >= 10 ? n : 45;
-}
-
-// Gira ogni 5 minuti (cron). Spegne la VM solo se: nessuno l'ha usata dal browser da X minuti
-// E CPU/GPU sono quasi ferme da X minuti. Se le metriche non arrivano, NON spegne (lato sicuro).
-export async function idleCheck(env, now = Date.now()) {
-  if (await isDisabled(env)) return { action: "none", reason: "disabled" };
-  const pod = await runpod(env, "GET", `/pods/${env.POD_ID}`);
-  if (!pod.ok || pod.data.desiredStatus !== "RUNNING") return { action: "none", reason: "not-running" };
-
-  const usage = await podUsage(env);
-  if (!usage) return { action: "none", reason: "no-metrics" };
-
-  const cpuLimit = Number(env.BUSY_CPU_PERCENT) || 15;
-  const gpuLimit = Number(env.BUSY_GPU_PERCENT) || 10;
-  if (usage.cpu >= cpuLimit || usage.gpu >= gpuLimit) {
-    await env.KV.put("last_busy", String(now));
-    return { action: "none", reason: "busy", usage };
-  }
-
-  const lastActive = Number((await env.KV.get("last_active")) || 0);
-  const lastBusy = Number((await env.KV.get("last_busy")) || 0);
-  const startedAt = now - usage.uptime * 1000;
-  const lastSign = Math.max(lastActive, lastBusy, startedAt);
-  const limitMs = idleMinutes(env) * 60 * 1000;
-  if (now - lastSign < limitMs) return { action: "none", reason: "recent-activity", usage };
-
-  const stop = await runpod(env, "POST", `/pods/${env.POD_ID}/stop`);
-  return { action: stop.ok ? "stopped" : "stop-failed", usage };
-}
-
-// ---------- Proxy verso il desktop ----------
-
-function desktopOrigin(env) {
-  return env.DESKTOP_ORIGIN || `https://${env.POD_ID}-${env.DESKTOP_PORT || "3000"}.proxy.runpod.net`;
-}
-
-function basicAuth(env) {
-  return "Basic " + btoa(`${env.DESKTOP_USER || "kiloa"}:${env.DESKTOP_PASSWORD || ""}`);
-}
-
-async function proxyDesktop(request, env, url) {
-  const target = desktopOrigin(env) + url.pathname + url.search;
-  const headers = new Headers(request.headers);
-  headers.set("authorization", basicAuth(env));
-  headers.delete("cookie"); // il cookie di sessione del sito non deve arrivare al pod
-  headers.delete("cf-connecting-ip");
-  const init = { method: request.method, headers, redirect: "manual" };
-  if (!["GET", "HEAD"].includes(request.method)) init.body = request.body;
-  const res = await fetch(target, init);
-  if (res.status === 101) return res; // WebSocket: passa così com'è
-  const out = new Response(res.body, res);
-  out.headers.delete("www-authenticate"); // niente popup di login: l'accesso è già il codice
-  out.headers.delete("x-frame-options"); // il desktop viene mostrato dentro la nostra pagina
-  return out;
 }
 
 // ---------- Utilità ----------
